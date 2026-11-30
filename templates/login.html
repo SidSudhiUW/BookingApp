@@ -1,0 +1,9 @@
+<h1>Sign in</h1>
+{% for message in get_flashed_messages() %}
+  <p style="color: red;">{{ message }}</p>
+{% endfor %}
+<form method="post">
+  <p><label>Email<br><input type="email" name="email" required></label></p>
+  <p><label>Password<br><input type="password" name="password" required></label></p>
+  <button type="submit">Sign in</button>
+</form>

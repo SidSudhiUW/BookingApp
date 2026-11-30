@@ -1,0 +1,6 @@
+<h1>Dashboard</h1>
+<p>Secret page. Only signed-in users can see this.</p>
+<p>Hello, {{ current_user.email }}!</p>
+<a href="{{ url_for('home') }}">Home</a> |
+<a href="{{ url_for('logout') }}">Sign out</a>
+
