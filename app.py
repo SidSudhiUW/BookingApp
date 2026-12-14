@@ -1,4 +1,4 @@
-from flask import Flask, flash, redirect, render_template, request, url_for
+from flask import Flask, flash, redirect, render_template, request, url_for, abort
 from markupsafe import escape
 from flask_login import (
     LoginManager, UserMixin, login_user, login_required, logout_user, current_user
@@ -7,6 +7,7 @@ from werkzeug.security import generate_password_hash, check_password_hash
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy import select, exists, func, case, delete, update, distinct
 import re 
+from datetime import date, datetime, time, timedelta
 
 app = Flask(__name__)
 app.config["SECRET_KEY"] = "secret"
@@ -14,34 +15,61 @@ app.config["SQLALCHEMY_DATABASE_URI"] = "sqlite:///booking.db"
 db = SQLAlchemy(app)
 login_manager = LoginManager()
 login_manager.init_app(app)
+login_manager.login_view = "login"
 
 class User(UserMixin, db.Model): 
     id = db.Column(db.Integer, primary_key = True)
-    name = db.Column(db.String, nullable = False)
+    name = db.Column(db.String(255), nullable = False)
     email = db.Column(db.String, unique = True, nullable = False)
-    password = db.Column(db.String, unique = True, nullable = False)
+    # password = db.Column(db.String, unique = True, nullable = False)
     password_hash = db.Column(db.String(255), nullable = False)
 
-    def __init__(self, name, email, password):
-        self.name = name
-        self.email = email
-        self.password = password
+    # def __init__(self, name, email, password):
+    #     self.name = name
+    #     self.email = email
+    #     self.password = password
 
     def set_password(self, password):
         self.password_hash = generate_password_hash(password)
     def check_password(self, password):
         return check_password_hash(self.password_hash, password)
 
+class Service(db.Model):
+    id = db.Column(db.Integer, primary_key = True)
+    name = db.Column(db.String(255), nullable = False)
+    price_cents = db.Column(db.Integer, nullable = False, default = 10000)
+    duration_minutes = db.Column(db.Integer, nullable = False, default = 60)
+    active = db.Column(db.Boolean, nullable = False, default = True)
+
+    @property 
+    def price(self):
+        return f"${self.price_cents / 100:.2f}"
+
 with app.app_context():
     db.create_all()
 
+@app.cli.command('seed')
+def seed():
+    if db.session.scalar(db.select(Service).limit(1)):
+        print("Database already seeded.")
+        return
+    db.session.add_all([
+        Service(name = "Tennis Lesson 30 min", duration_minutes = 30, price_cents = 5000),
+        Service(name = "Tennis Lesson 90 min", duration_minutes = 90, price_cents = 20000),
+        Service(name = "Tennis Lesson Premium with Roger Federer", duration_minutes = 60, price_cents = 100000),
+        ])
+    db.session.commit()
+    print("Database seeded.")
 @login_manager.user_loader
 def load_user(user_id):
     return db.session.get(User, int(user_id))
 
 @app.route('/')
 def home():
-    return render_template("index.html")
+    services = db.session.scalars(
+        db.select(Service).where(Service.active == True).order_by(Service.name)
+    ).all()
+    return render_template("index.html", services=services)
 
 @app.route('/login', methods=['GET', 'POST'])
 def login():
@@ -49,7 +77,7 @@ def login():
         email = request.form.get("email").strip().lower()
         password = request.form.get("password")
         user = db.session.scalar(db.select(User).where(User.email == email))
-        if user and user.check_password(user, password):
+        if user and user.check_password(password):
             login_user(user)
             return redirect(url_for("dashboard"))
         flash("Invalid email or password", "danger")
@@ -61,7 +89,7 @@ def about():
 
 @app.route('/hello/<name>')
 def hello(name):
-    return f"<h1>Hello, {name}!</h1>"
+    return f"<h1>Hello, {escape(name)}!</h1>"
 
 @app.route('/logout')
 def logout():
@@ -74,7 +102,7 @@ def dashboard():
     return render_template('dashboard.html')
 
 EMAIL_RE = r"[a-zA-Z0-9](?:[a-zA-Z0-9.]*[a-zA-Z0-9])?@[a-zA-Z0-9]+\.[a-zA-Z0-9]+"
-PASSWORD_RE = r"[a-zA-Z0-9]{8, 32}"
+PASSWORD_RE = r"[a-zA-Z0-9]{8,32}"
 NAME_RE = r"[A-Z](?:[a-z]*)? [A-Z](?:[a-z]*)?"
 
 @app.route('/register', methods=['GET', 'POST'])
@@ -85,7 +113,7 @@ def register():
         password = request.form.get("password").strip()
 
         stmt = (
-            select(exists().where((User.email == email) or (User.password == password)))
+            select(exists().where((User.email == email)))
         )
 
         if not re.fullmatch(NAME_RE, name):
@@ -95,9 +123,9 @@ def register():
         elif not re.fullmatch(PASSWORD_RE, password):
             flash("Invalid password", "danger")
         elif db.session.scalar(stmt):
-            flash("Email or password already taken", "danger")
+            flash("Email taken", "danger")
         else:
-            new_user = User(name, email, password)
+            new_user = User(name=name, email=email)
             new_user.set_password(password)
             db.session.add(new_user)
             db.session.commit()
