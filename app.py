@@ -17,6 +17,16 @@ login_manager = LoginManager()
 login_manager.init_app(app)
 login_manager.login_view = "login"
 
+
+EMAIL_RE = r"[a-zA-Z0-9](?:[a-zA-Z0-9.]*[a-zA-Z0-9])?@[a-zA-Z0-9]+\.[a-zA-Z0-9]+"
+PASSWORD_RE = r"[a-zA-Z0-9]{8,32}"
+NAME_RE = r"[A-Z](?:[a-z]*)? [A-Z](?:[a-z]*)?"
+
+START_TIME = 9
+END_TIME = 18
+SLOT_DURATION = 60
+CLOSED_DAYS = {5, 6}
+
 class User(UserMixin, db.Model): 
     id = db.Column(db.Integer, primary_key = True)
     name = db.Column(db.String(255), nullable = False)
@@ -45,6 +55,18 @@ class Service(db.Model):
     def price(self):
         return f"${self.price_cents / 100:.2f}"
 
+class Booking(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    customer_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False)
+    service_id = db.Column(db.Integer, db.ForeignKey("service.id"), nullable=False)
+    start_time = db.Column(db.DateTime, nullable=False)
+    status = db.Column(db.String(20), nullable=False, default="pending")
+    customer = db.relationship("User", backref="bookings")
+    service = db.relationship("Service")
+    @property
+    def end_time(self):
+        return self.start_time + timedelta(minutes=self.service.duration_minutes)
+
 with app.app_context():
     db.create_all()
 
@@ -63,6 +85,33 @@ def seed():
 @login_manager.user_loader
 def load_user(user_id):
     return db.session.get(User, int(user_id))
+
+def available_slots(service, day): 
+    if day.weekday() in CLOSED_DAYS:
+        return []
+    
+    day_start = datetime.combine(day, time.min)
+    opens = datetime.combine(day, time(START_TIME))
+    closes = datetime.combine(day, time(END_TIME))
+    duration = timedelta(minutes=service.duration_minutes)
+    
+    bookings = db.session.scalars(
+        db.select(Booking).where(Booking.status != "cancelled", 
+                                 Booking.start_time >= day_start,
+                                 Booking.start_time <= day_start + timedelta(days=1))
+    ).all()
+
+    now = datetime.now()
+    slots = []
+    start = opens
+    while start + duration <= closes:
+        end = start + duration
+        clash = any(start < b.end_time and end > b.start_time for b in bookings)
+        if start > now and not clash:
+            slots.append(start)
+        start += timedelta(minutes=SLOT_DURATION)
+    return slots
+
 
 @app.route('/')
 def home():
@@ -101,9 +150,16 @@ def logout():
 def dashboard():
     return render_template('dashboard.html')
 
-EMAIL_RE = r"[a-zA-Z0-9](?:[a-zA-Z0-9.]*[a-zA-Z0-9])?@[a-zA-Z0-9]+\.[a-zA-Z0-9]+"
-PASSWORD_RE = r"[a-zA-Z0-9]{8,32}"
-NAME_RE = r"[A-Z](?:[a-z]*)? [A-Z](?:[a-z]*)?"
+@login_required
+@app.route('/my-bookings')
+def my_bookings():
+    bookings = db.session.scalars(
+        db.select(Booking).where(
+            Booking.customer_id == current_user.id
+        ).order_by(Booking.start_time)
+    )
+    return render_template("my_bookings.html", bookings=bookings)
+    
 
 @app.route('/register', methods=['GET', 'POST'])
 def register():
@@ -129,5 +185,6 @@ def register():
             new_user.set_password(password)
             db.session.add(new_user)
             db.session.commit()
+            return redirect(url_for("home"))
 
     return render_template('register.html')
