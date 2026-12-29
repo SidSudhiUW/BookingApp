@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h1>Create a Booking</h1>
+
+<form method="POST" action="/">
+    <label for="service">Choose a service</label>
+    <select name="service" id="service">
+        {% for service in services %}
+            <option value="{{ service }}" {% if service == selected_service %} selected {% endif %}>
+                {{ service }}
+            </option>
+        {% endfor %}
+    </select>
+    <button type="submit">Submit</button>
+</form>
+
+<form method="POST" action="/">
+    <label for="day">Choose a day</label>
+    <select name="day" id="day">
+        {% for day in days %}
+            <option value="{{ day }}" {% if day == selected_day %} selected {% endif %}>
+                {{ day }}
+            </option>
+        {% endfor %}
+    </select>
+    <button type="submit">Submit</button>
+</form>
+
+<form method="POST" action="/">
+    <label for="slot">Choose a slot</label>
+    <select name="slot" id="slot">
+        {% for slot in slots %}
+            <option value="{{ slot }}" {% if slot == selected_slot %} selected {% endif %}>
+                {{ slot }}
+            </option>
+        {% endfor %}
+    </select>
+    <button type="submit">Submit</button>
+</form>
+
+{% endblock %}

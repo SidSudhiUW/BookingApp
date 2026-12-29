@@ -57,7 +57,7 @@ class Service(db.Model):
 
 class Booking(db.Model):
     id = db.Column(db.Integer, primary_key=True)
-    customer_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False)
+    customer_id = db.Column(db.Integer, db.ForeignKey("user.id")) 
     service_id = db.Column(db.Integer, db.ForeignKey("service.id"), nullable=False)
     start_time = db.Column(db.DateTime, nullable=False)
     status = db.Column(db.String(20), nullable=False, default="pending")
@@ -76,12 +76,33 @@ def seed():
         print("Database already seeded.")
         return
     db.session.add_all([
-        Service(name = "Tennis Lesson 30 min", duration_minutes = 30, price_cents = 5000),
-        Service(name = "Tennis Lesson 90 min", duration_minutes = 90, price_cents = 20000),
-        Service(name = "Tennis Lesson Premium with Roger Federer", duration_minutes = 60, price_cents = 100000),
+        Service(name="Tennis Lesson 60 min", duration_minutes=60, price_cents=10000),
+        Service(name="Group Tennis Lesson 60 min", duration_minutes=60, price_cents=5000),
+        Service(name="Tennis Lesson Premium with Roger Federer", duration_minutes=60, price_cents=100000),
         ])
     db.session.commit()
     print("Database seeded.")
+
+@app.cli.command('seed')
+def seed():
+    if db.session.scalar(db.select(Booking).limit(1)):
+        print("Database already seeded.")
+        return
+    
+    services = db.session.scalars(db.select(Service)).all()
+    start = datetime.now()
+    for service in services:
+        db.session.add(
+            Booking(customer_id=None, service_id=service.id, start_time=start)
+        )
+        start += timedelta(minutes=service.duration_minutes)
+        db.session.commit()
+    print("Database seeded.")
+
+# @app.cli.command('seed')
+# def seed():
+#     dummy_user = User()
+    
 @login_manager.user_loader
 def load_user(user_id):
     return db.session.get(User, int(user_id))
@@ -97,6 +118,7 @@ def available_slots(service, day):
     
     bookings = db.session.scalars(
         db.select(Booking).where(Booking.status != "cancelled", 
+                                 Booking.customer_id == None,
                                  Booking.start_time >= day_start,
                                  Booking.start_time <= day_start + timedelta(days=1))
     ).all()
@@ -160,6 +182,46 @@ def my_bookings():
     )
     return render_template("my_bookings.html", bookings=bookings)
     
+@login_required
+@app.route('/make_booking', methods=['GET', 'POST'])
+def make_bookings():
+    # 1. Allow user to select the service, day, and time slot
+    services = db.session.scalars(db.select(Service)) 
+    days = []
+    today = datetime.today()
+    for i in range (1, 6):
+        days.append(today + timedelta(days=i))
+    
+    selected_service = None
+    selected_day = None
+
+    if request.method == 'POST':
+        selected_service = request.form.get('service')
+        selected_day = request.form.get('day')
+
+    slots = available_slots(selected_service, selected_day)
+    selected_slot = None
+
+    if request.method == 'POST':
+        selected_slot = request.form.get('slot')
+
+    # 2. Update booking slot with the user's id
+    booking = db.session.scalar(
+        db.select(Booking).where(
+            Booking.start_time == selected_slot
+        )
+    )
+    booking.customer_id = current_user.id
+
+    return render_template(
+        'make_booking.html',
+        services=services,
+        days=days,
+        slots=slots,
+        selected_service=selected_service,
+        selected_day=selected_day,
+        selected_slot=selected_slot
+    )
 
 @app.route('/register', methods=['GET', 'POST'])
 def register():

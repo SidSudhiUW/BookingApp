@@ -1,9 +1,9 @@
-{% extends base.html %}
+{% extends "base.html" %}
 
 {% block content %}
 <h1>My Bookings</h1>
 
-{% if bookings %}
+{% if bookings.all() | length > 0 %}
 <ul>
     {% for booking in bookings %}
     <td><strong>{{ booking.service.name }}</strong> 
