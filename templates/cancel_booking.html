@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h1>Cancel a Booking</h1>
+<form method="POST">
+    <label for="booking">Choose an appointment to cancel</label>
+    <select name="booking" id="booking">
+        {% for booking in bookings %}
+            <option value="{{ booking.id }}" {% if selected_booking and booking.id == selected_booking.id %} selected {% endif %}>
+                {{ booking.service.name }} - {{ booking.start_time.strftime('%a %b %d, %I:%M %p') }}
+            </option>
+        {% endfor %}
+    </select>
+    <button type="submit">Cancel appointment</button>
+</form>
+
+{% if selected_booking %}
+<strong>Booking cancelled: {{ selected_booking.service.name }} for {{ selected_booking.start_time.strftime('%a %b %d, %I:%M %p') }}</strong>
+{% endif %}
+
+{% endblock %}

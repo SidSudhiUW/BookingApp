@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h1>Reschedule a Booking</h1>
+
+<form method="POST">
+    <label for="booking">Choose an appointment to reschedule</label>
+    <select name="booking" id="booking">
+        {% for booking in bookings %}
+            <option value="{{ booking.id }}" {% if selected_booking and booking.id == selected_booking.id %} selected {% endif %}>
+                {{ booking.service.name }} - {{ booking.start_time.strftime('%a %b %d, %I:%M %p') }}
+            </option>
+        {% endfor %}
+    </select>
+    <button type="submit">Choose appointment</button>
+</form>
+
+{% if selected_booking %}
+<form method="POST">
+    <input type="hidden" name="booking" value="{{ selected_booking.id }}">
+    <label for="slot">Choose a new time</label>
+    <select name="slot" id="slot">
+        {% for slot in slots %}
+            <option value="{{ slot.isoformat() }}" {% if slot.isoformat() == selected_slot %} selected {% endif %}>
+                {{ slot.strftime('%a %b %d, %I:%M %p') }}
+            </option>
+        {% endfor %}
+    </select>
+    <button type="submit">Reschedule</button>
+</form>
+{% endif %}
+
+{% if selected_slot %}
+<strong>Booking rescheduled: {{ selected_booking.service.name }} for {{ selected_slot.strftime('%a %b %d, %I:%M %p') }}</strong>
+{% endif %}
+
+{% endblock %}

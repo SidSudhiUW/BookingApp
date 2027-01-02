@@ -3,16 +3,13 @@
 {% block content %}
 <h1>My Bookings</h1>
 
-{% if bookings.all() | length > 0 %}
 <ul>
     {% for booking in bookings %}
-    <td><strong>{{ booking.service.name }}</strong> 
+    <li><strong>{{ booking.service.name }}</strong> 
         from {{  booking.start_time.strftime("%a %d %b %Y, %H:%M") }} 
         to {{ booking.end_time.strftime("%H:%M") }} 
-    </td>
+    </li>
     {% endfor %}
 </ul>
-{% else %}
-    <p>You don't have any bookings at the moment.</p>
-{% endif %}
+
 {% endblock %}

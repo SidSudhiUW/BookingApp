@@ -16,9 +16,13 @@
   <p>Signed in as {{ current_user.email }}.</p>
   <a href="{{ url_for('dashboard') }}">Dashboard</a> |
   <a href="{{ url_for('logout') }}">Sign out</a> |
-  <a href="{{ url_for('my_bookings') }}">My Bookings</a>
+  <a href="{{ url_for('my_bookings') }}">My Bookings</a> |
+  <a href="{{ url_for('make_booking') }}">Create a Booking</a> |
+  <a href="{{ url_for('reschedule_booking') }}">Reschedule a Booking</a> |
+  <a href="{{ url_for('cancel_booking') }}">Cancel a Booking</a>
 {% else %}
-  <a href="{{ url_for('login') }}">Sign in</a>
+  <a href="{{ url_for('login') }}">Sign in</a> |
+  <a href="{{ url_for('register') }}">Sign up</a>
 {% endif %}
 {% endblock %}
 
